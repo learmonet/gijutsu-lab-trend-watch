@@ -1,0 +1,33 @@
+name: トレンド初動ウォッチ
+
+on:
+  schedule:
+    - cron: "4,19,34,49 * * * *"   # 15分ごと（UTC）。GitHub は混むと飛ばすので、細かく試みて穴を埋める
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 見る・知らせる
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python trend_watch.py
+      - name: 知らせた記録を残す
+        run: |
+          git config user.name "trend-watch"
+          git config user.email "trend-watch@users.noreply.github.com"
+          git add data/state.json
+          git diff --cached --quiet || (git commit -m "chore: 通知の記録" && git push)
