@@ -1,12 +1,17 @@
 name: トレンド初動ウォッチ
 
+# GitHub の定期実行は新しいリポジトリだと何時間も動かないことがある（2026-11-28 に2時間0回）。
+# そこで1回の実行の中で15分おきに見続け、終わる前に自分で次の実行を呼ぶ（つなぎ）。
+# schedule は、つなぎが切れたときの予備。
+
 on:
   schedule:
-    - cron: "4,19,34,49 * * * *"   # 15分ごと（UTC）。混むと飛ばされるので細かく試みる
+    - cron: "4 */3 * * *"
   workflow_dispatch: {}
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: watch
@@ -15,19 +20,30 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: 見る・知らせる
+      - name: 15分おきに見る・知らせる（約5時間半）
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-        run: python trend_watch.py
-      - name: 知らせた記録を残す
         run: |
           git config user.name "trend-watch"
           git config user.email "trend-watch@users.noreply.github.com"
-          git add data/state.json
-          git diff --cached --quiet || (git commit -m "chore: 通知の記録" && git push)
+          for i in $(seq 1 22); do
+            echo "=== ${i}回目 $(date -u +%H:%MZ) ==="
+            python trend_watch.py || echo "見るのに失敗（次の回で続ける）"
+            git add data/state.json
+            if ! git diff --cached --quiet; then
+              git commit -qm "chore: 通知の記録"
+              (git pull -q --rebase origin main && git push -q origin HEAD:main) || echo "記録の押し上げに失敗"
+            fi
+            if [ "$i" -lt 22 ]; then sleep 900; fi
+          done
+      - name: 次の実行を呼ぶ
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run watch.yml -R "${{ github.repository }}" --ref main
