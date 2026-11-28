@@ -34,6 +34,7 @@ jobs:
           git config user.email "trend-watch@users.noreply.github.com"
           for i in $(seq 1 22); do
             echo "=== ${i}回目 $(date -u +%H:%MZ) ==="
+            git pull -q --rebase origin main || echo "最新の取り込みに失敗"
             python trend_watch.py || echo "見るのに失敗（次の回で続ける）"
             git add data/state.json
             if ! git diff --cached --quiet; then

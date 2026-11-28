@@ -131,7 +131,9 @@ def google_trends() -> list[dict]:
         traffic = parse_traffic(it.findtext("ht:approx_traffic", "", ns))
         news = [n.findtext("ht:news_item_title", "", ns) for n in it.findall("ht:news_item", ns)]
         url = next((n.findtext("ht:news_item_url", "", ns) for n in it.findall("ht:news_item", ns)), "")
-        words = hits(" ".join([title, *news]))
+        # 当てるのは検索の語そのものだけ。ニュースの見出しまで見ると「Rocket Now（ロケットナウ）」で
+        # 国立競技場が、「RefF（リーフ）」でリサイクルの話が当たった（2026-11-28）
+        words = hits(title)
         if words and traffic >= TREND_MIN_TRAFFIC:
             found.append({"key": f"G:{title}", "strong": any(w in STRONG for w in words) or traffic >= 20000,
                           "line": f"🔎Googleトレンド「{title}」{it.findtext('ht:approx_traffic', '', ns)}件（{news[0][:40] if news else ''}）",
