@@ -244,18 +244,27 @@ def yahoo() -> list[dict]:
 
 
 # ---------- 通知 ----------
+NUM = "①②③④⑤⑥⑦⑧"
+BUTTON = {"🔎": "ニュースを見る", "📈": "YouTubeを見る", "🌊": "YouTubeを見る", "📰": "Yahooニュースを見る"}
+MAX_LINES = 8
+MAX_BUTTONS = 3   # ntfy のボタンは3つまで
+
+
 def notify(items: list[dict], topic: str) -> None:
     strong = [i for i in items if i["strong"]]
-    head = (strong or items)[0]
-    lines = [i["line"] for i in sorted(items, key=lambda i: not i["strong"])][:8]
+    ordered = sorted(items, key=lambda i: not i["strong"])[:MAX_LINES]
+    lines = [f"{NUM[n]}{i['line']}" for n, i in enumerate(ordered)]
+    # 通知のボタン：上から3件。押すとその動画・ニュースへ（通知の本体を押しても飛ばない）
+    actions = [{"action": "view", "label": f"{NUM[n]}{BUTTON.get(i['line'][:1], 'ひらく')}", "url": i["url"]}
+               for n, i in enumerate(ordered[:MAX_BUTTONS]) if i.get("url")]
     when = NOW.astimezone(JST).strftime("%m/%d %H:%M")
     body = {
         "topic": topic,
         "title": f"{'【初動】' if strong else '【様子見】'}{len(items)}件 {when}",
-        "message": "\n".join(lines) + "\n\n→ Claude Code で「台本NN　この題材」と伝えて制作開始",
+        "message": "\n".join(lines) + "\n\n→ Claude Code に「①を題材の関門で調べて」と、題をコピーして渡す",
         "priority": 4 if strong else 3,
         "tags": ["rotating_light" if strong else "eyes"],
-        "click": head["url"],
+        "actions": actions,
     }
     req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(body).encode("utf-8"),
                                  headers={"Content-Type": "application/json"})
@@ -270,7 +279,9 @@ def main() -> int:
     args = ap.parse_args()
     topic = os.environ.get("NTFY_TOPIC", "")
     if args.test:
-        notify([{"key": "test", "strong": True, "line": "試しの通知です。届いていれば設定は完了です。", "url": "https://ntfy.sh"}], topic)
+        notify([{"key": "test1", "strong": True, "line": "📈試しの通知（YouTubeのボタン）", "url": "https://www.youtube.com/"},
+                {"key": "test2", "strong": False, "line": "📰試しの通知（Yahooのボタン）", "url": "https://news.yahoo.co.jp/ranking/access/news/business"},
+                {"key": "test3", "strong": False, "line": "🔎試しの通知（ニュースのボタン）", "url": "https://trends.google.co.jp/trending?geo=JP"}], topic)
         print("試しの通知を送りました")
         return 0
     if not topic and not (args.dry_run or args.seed):
