@@ -261,7 +261,13 @@ def notify(items: list[dict], topic: str) -> None:
     body = {
         "topic": topic,
         "title": f"{'【初動】' if strong else '【様子見】'}{len(items)}件 {when}",
-        "message": "\n".join(lines) + "\n\n→ Claude Code に「①を題材の関門で調べて」と、題をコピーして渡す",
+        # 本文はそのまま Claude Code に貼れば調べが始まる形にする（2026-11-28 ユーザー指示）
+        "message": "\n".join([
+            f"技術ラボの題材選び：トレンド初動ウォッチの通知（{when}）です。",
+            "下の候補を題材の関門.pyで調べ、100点で採点して、制作に入れるか判断して。",
+            "",
+            *[f"{line}\n{i['url']}" if i.get("url") else line for line, i in zip(lines, ordered)],
+        ]),
         "priority": 4 if strong else 3,
         "tags": ["rotating_light" if strong else "eyes"],
         "actions": actions,
