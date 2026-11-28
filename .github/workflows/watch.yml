@@ -2,7 +2,7 @@ name: トレンド初動ウォッチ
 
 on:
   schedule:
-    - cron: "4,19,34,49 * * * *"   # 15分ごと（UTC）。GitHub は混むと飛ばすので、細かく試みて穴を埋める
+    - cron: "4,19,34,49 * * * *"   # 15分ごと（UTC）。混むと飛ばされるので細かく試みる
   workflow_dispatch: {}
 
 permissions:
